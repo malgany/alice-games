@@ -59,7 +59,6 @@ const W=1920,H=1080,GROUND=955,G=1800,TAU=Math.PI*2;
 const cv=document.getElementById('c'),x=cv.getContext('2d'),$=id=>document.getElementById(id);
 const rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.random()*a.length|0],clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),hyp=Math.hypot;
 if(!CanvasRenderingContext2D.prototype.roundRect)CanvasRenderingContext2D.prototype.roundRect=function(X,Y,w,h,q){this.moveTo(X+q,Y);this.arcTo(X+w,Y,X+w,Y+h,q);this.arcTo(X+w,Y+h,X,Y+h,q);this.arcTo(X,Y+h,X,Y,q);this.arcTo(X,Y,X+w,Y,q);this.closePath()};
-const TV=new URLSearchParams(location.search).get('tv'); // ?tv=CODIGO: esta página é a tela da TV
 function fit(){const s=Math.min(innerWidth/W,innerHeight/H);cv.style.width=W*s+'px';cv.style.height=H*s+'px'}
 addEventListener('resize',fit);fit();
 
@@ -230,7 +229,7 @@ function update(dt){
 /* ---------- corpo: mouse ---------- */
 const mouse={x:700,y:840};let mj=0;
 addEventListener('pointermove',e=>{const r=cv.getBoundingClientRect();mouse.x=(e.clientX-r.left)/r.width*W;mouse.y=(e.clientY-r.top)/r.height*H});
-addEventListener('pointerdown',e=>{if(ac)ac.resume();if(running&&mode==='cam'&&pos.done&&!TV&&!remote&&!e.target.closest('button'))prev()});
+addEventListener('pointerdown',e=>{if(ac)ac.resume();if(running&&mode==='cam'&&pos.done&&!remote&&!e.target.closest('button'))prev()});
 function prev(){const b=$('box');b.className='mini';b.style.display=b.style.display==='none'?'block':'none'}
 addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('keydown',e=>{
@@ -292,14 +291,10 @@ function onPose(L,asp,now){
   [[11,15,19],[12,16,20]].forEach(([o,w,f],i)=>{if(q(w).v<.3)return;const S0=q(o),A=q(w),B=q(f),hx=A.x+(B.x-A.x)*.7,hy=A.y+(B.y-A.y)*.7;hands[i].tx=s[0]+(i?1:-1)*.33*GU+(hx-S0.x)*S*1.08;hands[i].ty=s[1]+10+(hy-S0.y)*S*1.08});
   P.target=j;P.tx=cx;P.tl=lift;P.seen=.5;
 }
-let onLm=null; // quando transmite, os pontos vão para a TV em vez do jogo
-function readCam(){
+function camBody(dt){
   const v=$('cam');
   if(lmk&&v.readyState>=2&&v.currentTime!==lastV){lastV=v.currentTime;const now=performance.now();
-    try{const r=lmk.detectForVideo(v,now);pos.ms+=(performance.now()-now-pos.ms)*.1;posture(r.landmarks&&r.landmarks[0]);const L=r.landmarks&&r.landmarks[0],asp=v.videoWidth/v.videoHeight;if(onLm)onLm(L,asp,now);else if(L)onPose(L,asp,now)}catch(e){console.warn(e)}}
-}
-function camBody(dt){
-  if(!TV)readCam();
+    try{const r=lmk.detectForVideo(v,now);pos.ms+=(performance.now()-now-pos.ms)*.1;posture(r.landmarks&&r.landmarks[0]);if(r.landmarks&&r.landmarks[0])onPose(r.landmarks[0],v.videoWidth/v.videoHeight,now)}catch(e){console.warn(e)}}
   if(!P.target)return;
   const k=1-Math.exp(-dt*20);P.x+=(P.tx-P.x)*k;P.lift+=(P.tl-P.lift)*k;
   if(!P.joints||!P.live){P.joints=JSON.parse(JSON.stringify(P.target));P.live=true}
@@ -380,27 +375,27 @@ function draw(){
   for(const p of parts){x.globalAlpha=Math.min(1,p.l*2);if(p.type==='leaf')ell(x,p.x,p.y,p.z,p.z*.5,p.c,p.r);else if(p.type==='conf'){x.save();x.translate(p.x,p.y);x.rotate(p.r);x.fillStyle=p.c;x.fillRect(-p.z/2,-p.z/3,p.z,p.z*.65);x.restore()}else star(x,p.x,p.y,p.z,p.c,p.r)}
   x.globalAlpha=1;drawBubble();x.restore();
   if(!running)txt('Macaco das Frutas',870,430,120,28,'#ffd23f','#6a2fb0');
-  else if(TV&&tvHint)txt(tvHint,W/2,680,58,18,'#6a2fb0','#fff');
+  else if(remote&&tvHint)txt(tvHint,W/2,680,58,18,'#6a2fb0','#fff');
   else if(mode==='cam'&&P.seen<-1)txt('Cadê você? Vem pra frente da câmera!',700,680,58,18,'#6a2fb0','#fff');
 }
 let last=performance.now(),paused=false,remote=false;
-function loop(n){const dt=Math.min(.05,(n-last)/1000);last=n;if(remote)readCam();else if(!paused){update(dt);draw()}requestAnimationFrame(loop)}
+function loop(n){const dt=Math.min(.05,(n-last)/1000);last=n;if(!paused){update(dt);draw()}requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
 
 /* ---------- início ---------- */
 function full(){const d=document.documentElement;if(document.fullscreenElement)document.exitFullscreen();else if(d.requestFullscreen)d.requestFullscreen({navigationUI:'hide'}).then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape')).catch(()=>{})}
 function begin(m){
-  mode=m;running=true;P.happy=0;P.target=null;P.live=false;T.base=null;$('menu').hidden=true;$('sair').style.display=TV?'none':'flex';if(!TV)enter();P.joints=null;P.seen=0;
+  mode=m;running=true;P.happy=0;P.target=null;P.live=false;T.base=null;$('menu').hidden=true;$('sair').style.display=remote?'none':'flex';enter();P.joints=null;P.seen=0;
   P.x=P.px=600;hands.forEach((h,i)=>{h.f=null;h.rx=null;h.x=h.tx=600+(i?90:-90);h.y=h.ty=835});
-  if(m==='cam'&&!TV){$('box').style.display='block';$('box').className='';pos.ok=0;pos.done=false}
-  if(!TV&&!document.fullscreenElement)full();
+  if(m==='cam'&&!remote){$('box').style.display='block';$('box').className='';pos.ok=0;pos.done=false}
+  if(!remote&&!document.fullscreenElement)full();
   awake();
   say('oi',900);
 }
 function awake(){if(navigator.wakeLock&&!document.hidden)navigator.wakeLock.request('screen').catch(()=>{})}
 document.addEventListener('visibilitychange',()=>{if(running&&!document.hidden){awake();if(ac)ac.resume();const v=$('cam');if(mode==='cam'&&v.paused)v.play().catch(()=>{})}});
 let ip=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ip=e;$('inst').hidden=false});$('inst').onclick=()=>{if(ip){ip.prompt();ip=null;$('inst').hidden=true}};
-if(!TV&&'serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(console.warn);
+if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(console.warn);
 if(!matchMedia('(pointer:coarse)').matches)$('bMouse').textContent='Testar com o mouse';
 $('bMouse').onclick=()=>{initAudio();begin('mouse')};
 $('bCam').onclick=async()=>{
@@ -418,7 +413,7 @@ const MSG0='O corpo inteiro precisa aparecer. A imagem da câmera não sai do ap
 let inGame=false;
 function enter(){if(!inGame){inGame=true;history.pushState({jogo:1},'')}}
 function toMenu(msg){
-  inGame=false;running=false;remote=false;onLm=null;mode='demo';stopCam();
+  inGame=false;running=false;if(remote)streamOff();remote=false;tvHint='';mode='demo';stopCam();
   if(talking)try{talking.stop()}catch(e){}
   hands.forEach(h=>{if(h.f){h.f.st='drop';h.f.vx=h.f.vy=0;h.f=null}h.rx=null;h.vx=h.vy=0});
   P.target=null;P.live=false;P.seen=0;P.lift=0;bubble.t=0;setM('idle');
@@ -429,23 +424,41 @@ function leave(msg){if(inGame){pend=msg;history.back()}else toMenu(msg)}
 let pend='';addEventListener('popstate',()=>{if(inGame){endCast();toMenu(pend);pend=''}});
 $('sair').onclick=()=>leave();
 
-/* ---------- jogar na TV: o jogo roda na TV e o celular manda só os pontos do corpo ---------- */
+/* ---------- jogar na TV: o jogo roda no celular e vai para a TV como vídeo, com som ---------- */
 // DashCast: receptor público e gratuito que abre uma página no Google Cast.
 // Com registro próprio no Google Cast, troque só o CAST_APP.
 const CAST_APP='84912283',CAST_NS='urn:x-cast:com.madmod.dashcast';
-const PREFIX='macaco-frutas-',PTS=[0,11,12,13,14,15,16,19,20,23,24,25,26,27,28];
+const PREFIX='macaco-frutas-';
 const PEER=location.hostname==='localhost'?{host:'localhost',port:9000,path:'/',config:{iceServers:[]}}:{};
 let link=null,conns=[],castOK=false;
 window.__onGCastApiAvailable=ok=>{if(!ok)return;
   const c=cast.framework.CastContext.getInstance();c.setOptions({receiverApplicationId:CAST_APP,autoJoinPolicy:chrome.cast.AutoJoinPolicy.PAGE_SCOPED});castOK=true;
   c.addEventListener(cast.framework.CastContextEventType.SESSION_STATE_CHANGED,e=>{if(e.sessionState==='SESSION_ENDED'&&remote)leave('A transmissão terminou.')})};
-if(!TV){const e=document.createElement('script');e.async=true;e.src='https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1';document.head.append(e)}
+{const e=document.createElement('script');e.async=true;e.src='https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1';document.head.append(e)}
 function endCast(){if(castOK)try{const s=cast.framework.CastContext.getInstance().getCurrentSession();if(s)s.endSession(true)}catch(e){}}
 function tvText(h,p){$('th').textContent=h;$('tp').textContent=p||''}
-const tell=m=>{for(const c of conns)if(c.open)try{c.send(m)}catch(e){}};
+let stream=null,aout=null;
+function streamOn(){
+  cv.width=1280;cv.height=720;x.scale(1280/W,720/H); // 720p: leve para o celular e bom na parede
+  stream=cv.captureStream(30);stream.getVideoTracks()[0].contentHint='motion';
+  if(ac){aout=ac.createMediaStreamDestination();master.disconnect();master.connect(aout);stream.addTrack(aout.stream.getAudioTracks()[0])} // o som sai só na TV
+}
+function streamOff(){
+  if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;
+  vstat=null;if(ac&&aout){master.disconnect();master.connect(ac.destination);aout=null}
+  cv.width=W;cv.height=H;
+}
+// H.264 primeiro: celulares e TVs costumam ter chip próprio para ele
+function h264(sdp){return sdp.replace(/m=video (\d+) ([^ ]+) ([\d ]+)/,(m,p,t,l)=>{const a=l.trim().split(' '),h=a.filter(n=>new RegExp('a=rtpmap:'+n+' H264/').test(sdp));return'm=video '+p+' '+t+' '+[...h,...a.filter(n=>!h.includes(n))].join(' ')})}
+let vstat=null;
+function sendVideo(id){
+  const call=link.call(id,stream,{sdpTransform:h264}),pc=call.peerConnection;
+  const tune=()=>{for(const s of pc.getSenders())if(s.track&&s.track.kind==='video'){const p=s.getParameters();if(!p.encodings||!p.encodings.length)return;p.encodings[0].maxBitrate=8e6;p.encodings[0].maxFramerate=30;p.degradationPreference='balanced';s.setParameters(p).catch(()=>{});vstat=s}};
+  pc.addEventListener('connectionstatechange',()=>{if(pc.connectionState==='connected')tune()});
+}
 function openLink(room){return new Promise((ok,no)=>{
   link=new Peer(PREFIX+room,PEER);conns=[];link.on('open',ok);link.on('error',e=>{console.warn('peer',e.type);no(e)});link.on('disconnected',()=>{if(link&&!link.destroyed)try{link.reconnect()}catch(e){}});
-  link.on('connection',c=>{conns.push(c);c.on('open',()=>tvText('Jogando na TV','Deixe o celular parado, com a câmera virada para a criança.'));c.on('close',()=>{conns=conns.filter(q=>q!==c);if(remote&&!conns.length)tvText('A TV desconectou','Tentando de novo...')})})})}
+  link.on('connection',c=>{conns.push(c);c.on('open',()=>{if(!stream)return;sendVideo(c.peer);tvText('Jogando na TV','Deixe o celular parado, com a câmera virada para a criança.')});c.on('close',()=>{conns=conns.filter(q=>q!==c);if(remote&&!conns.length)tvText('A TV desconectou','Tentando de novo...')})})})}
 async function startTV(){
   if(!castOK){$('msg').textContent='O botão da TV só funciona no Chrome do Android ou do computador, com internet. Abra o jogo por ele e tente de novo.';return}
   $('bTV').disabled=true;let step='cast';
@@ -453,19 +466,14 @@ async function startTV(){
     const ctx=cast.framework.CastContext.getInstance();
     $('msg').textContent='Escolha a TV ou o projetor na lista.';
     const err=await ctx.requestSession();if(err)throw{cast:err};
-    enter();remote=true;$('menu').hidden=true;$('tcam').append($('cam'));$('tv').style.display='flex';tvText('Abrindo o jogo na TV...','Isso leva alguns segundos.');$('tst').textContent='';awake();
+    enter();remote=true;streamOn();$('menu').hidden=true;$('tcam').append($('cam'));$('tv').style.display='flex';tvText('Abrindo o jogo na TV...','Isso leva alguns segundos.');$('tst').textContent='';awake();
     step='link';const room=Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>'abcdefghjkmnpqrstuvwxyz23456789'[b%31]).join('');
     await openLink(room);
-    const url=new URL('./?tv='+room,location.href).href;
+    const url=new URL('tv.html#'+room,location.href).href;
     step='send';await ctx.getCurrentSession().sendMessage(CAST_NS,{url,force:false,reload:false,reload_time:0});
     setTimeout(()=>{if(remote&&!conns.length)tvText('A TV ainda não respondeu','Confira se o celular e a TV estão no mesmo Wi-Fi. Se não abrir, toque em Parar e tente de novo.')},25000);
     step='cam';pos.ok=0;pos.done=false;await startCam();if(!remote){stopCam();throw{cast:'cancel'}}
-    onLm=(L,asp,now)=>{pos.last=now;
-      $('tcam').style.borderColor=L?(pos.done||pos.ok?'#5fe05a':'#ffb020'):'#ff5d73';
-      const h=pos.done?'':!L?'Cadê você? Vem pra frente da câmera!':pos.ok?'Isso! Fica aí...':'Afaste até aparecer da cabeça aos pés';
-      tell({a:+asp.toFixed(3),t:Math.round(now),h,p:L?PTS.map(i=>[Math.round(L[i].x*1e4),Math.round(L[i].y*1e4),Math.round((L[i].visibility??1)*100)]):0});
-      $('tst').textContent=pos.fps+' leituras por segundo';
-    };
+    begin('cam');
   }catch(e){
     console.warn('tv',step,e);const c=e&&e.cast;endCast();
     const m=step==='cam'?null:c==='cancel'?MSG0:step==='cast'?'Não encontrei a TV. Ligue o projetor no mesmo Wi-Fi e tente de novo.':step==='link'?'Sem conexão para ligar o celular na TV. Confira a internet e tente de novo.':'A TV não abriu o jogo. Tente de novo.';
@@ -473,30 +481,15 @@ async function startTV(){
   }
   $('bTV').disabled=false;
 }
-// mantém a ligação viva enquanto a câmera ainda está carregando
-setInterval(()=>{if(remote&&(!onLm||performance.now()-pos.last>1500))tell({h:'Preparando a câmera...'})},1500);
+setInterval(()=>{if(!remote)return;
+  const seen=P.seen>-1;$('tcam').style.borderColor=!seen?'#ff5d73':pos.done||pos.ok?'#5fe05a':'#ffb020';
+  tvHint=!running||pos.done||!seen?'':pos.ok?'Isso! Fica aí...':'Afaste até aparecer da cabeça aos pés';
+  if(running)$('tst').textContent=pos.fps+' leituras por segundo'+vinfo},300);
+let vinfo='';setInterval(async()=>{if(!remote||!vstat){vinfo='';return}try{(await vstat.getStats()).forEach(r=>{if(r.type==='outbound-rtp'&&r.frameWidth)vinfo=', vídeo '+r.frameWidth+' por '+r.frameHeight+' a '+Math.round(r.framesPerSecond||0)+' quadros por segundo'})}catch(e){}},1500);
 $('bTV').onclick=()=>{initAudio();startTV()};
 $('tPara').onclick=()=>leave();
 $('tTroca').onclick=async()=>{setLado(lado==='tras'?'frente':'tras');pos.ok=0;pos.done=false;try{await startCam()}catch(e){tvText('Não consegui abrir essa câmera','Toque em Trocar câmera de novo.')}};
 
-/* ---------- esta página aberta dentro da TV ---------- */
-if(TV){
-  document.documentElement.style.cursor='none';cv.width=1280;cv.height=720;x.scale(1280/W,720/H);$('menu').hidden=true;tvHint='Conectando no celular...';
-  const L=Array.from({length:33},()=>({x:0,y:0,visibility:0}));let lastMsg=0,peer=null;
-  const start=()=>{initAudio();begin('cam')};
-  const dial=()=>{
-    if(peer)try{peer.destroy()}catch(e){}
-    peer=new Peer(PEER);const me=peer;peer.on('error',e=>console.warn('peer',e.type));
-    peer.on('open',()=>{const c=me.connect(PREFIX+TV,{serialization:'json',reliable:false});
-      c.on('open',()=>{lastMsg=performance.now();tvHint=''});
-      c.on('data',m=>{lastMsg=performance.now();tvHint=m.h||'';if(m.p){PTS.forEach((k,i)=>{const q=m.p[i];L[k]={x:q[0]/1e4,y:q[1]/1e4,visibility:q[2]/100}});onPose(L,m.a,m.t)}})});
-  };
-  const go=()=>{if(ready<Object.keys(SP).length)return setTimeout(go,100);
-    // fundo já no tamanho da tela, para aliviar TVs mais fracas
-    for(const[n,w,h]of[['bg',1280,727],['canopy',1334,174]]){const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(IM[n],0,0,w,h);IM[n]=c}
-    start();dial();lastMsg=performance.now();setInterval(()=>{if(performance.now()-lastMsg>9000){tvHint='Conectando no celular...';lastMsg=performance.now();dial()}},1000)};
-  go();
-}
 </script>
 </body>
 </html>

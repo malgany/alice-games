@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Macaco das Frutas na TV</title>
+<style>html,body{margin:0;height:100%;background:#2f1b52;overflow:hidden;cursor:none}video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain}
+#m{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font:700 5vh system-ui,sans-serif}</style></head>
+<body><div id="m">Conectando no celular...</div><video id="v" playsinline autoplay></video>
+<script src="lib/peerjs.min.js"></script>
+<script>
+// tela da TV: só recebe e mostra o vídeo do jogo que roda no celular
+const v=document.getElementById('v'),m=document.getElementById('m'),ID='macaco-frutas-'+location.hash.slice(1);
+const PEER=location.hostname==='localhost'?{host:'localhost',port:9000,path:'/',config:{iceServers:[]}}:{};
+let peer=null,t=0,last=-1,ok=Date.now();
+function dial(){
+  if(peer)try{peer.destroy()}catch(e){}
+  peer=new Peer(PEER);const me=peer;me.on('error',e=>console.warn('peer',e.type));
+  me.on('call',c=>{c.answer();c.on('stream',s=>{if(v.srcObject===s)return;v.srcObject=s;
+    c.peerConnection.getReceivers().forEach(r=>{try{r.jitterBufferTarget=0}catch(e){}try{r.playoutDelayHint=0}catch(e){}}); // menor atraso possível
+    v.play().catch(()=>{v.muted=true;v.play()})})});
+  me.on('open',()=>me.connect(ID,{serialization:'json'}));
+}
+setInterval(()=>{if(v.currentTime!==last){last=v.currentTime;ok=Date.now();m.style.display=v.videoWidth?'none':'flex'}
+  else if(Date.now()-ok>12000){ok=Date.now();m.style.display='flex';dial()}},500);
+dial();
+</script></body></html>
