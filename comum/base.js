@@ -4,7 +4,7 @@ export const W=1920,H=1080,TAU=Math.PI*2; // os jogos sempre desenham como se a 
 export const cv=$('c'),x=cv.getContext('2d');
 export const rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.random()*a.length|0],clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),hyp=Math.hypot;
 export function resolucao(w){cv.width=w;cv.height=Math.round(w*9/16);x.setTransform(w/W,0,0,w/W,0,0)}
-function ajusta(){const s=Math.min(innerWidth/W,innerHeight/H);cv.style.width=W*s+'px';cv.style.height=H*s+'px';const m=$('mesa').style;m.width=W*s+'px';m.height=H*s+'px';m.fontSize=s*100+'px'}
+function ajusta(){const s=Math.min(innerWidth/W,innerHeight/H);cv.style.width=W*s+'px';cv.style.height=H*s+'px'}
 addEventListener('resize',ajusta);ajusta();resolucao(W);
 export const FONTE='"Baloo 2","Trebuchet MS",sans-serif';
 

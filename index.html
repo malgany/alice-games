@@ -11,16 +11,28 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:#fff;overflow:hidden;font-family:"Baloo 2","Trebuchet MS",sans-serif;font-weight:600;touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
 body.jogo{background:#12361f}
-#c,#mesa{position:fixed;inset:0;margin:auto;display:block}
-#mesa{pointer-events:none}#mesa>*{pointer-events:auto}
+#c{position:fixed;inset:0;margin:auto;display:block}
 [hidden]{display:none!important}
 button{font:inherit;border:0;cursor:pointer;color:inherit}
 button:focus-visible{outline:4px solid #7b3fc4;outline-offset:3px}
-/* tela inicial: os ícones são desenhados na tela (aparecem na TV); aqui ficam só as áreas de toque */
-.ic{position:absolute;background:none;border-radius:22%}
-#barra{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:12px;display:flex;gap:8px;align-items:center;color:#8d8d97;font-size:14px;z-index:3}
-#barra button{width:44px;height:44px;border-radius:50%;background:rgba(120,120,135,.10);display:grid;place-items:center}
+/* tela inicial, deitada: jogos nas laterais e a Alice no meio */
+#inicio{position:fixed;inset:0;overflow:hidden;background:#fff}
+#alice canvas{position:absolute;left:50%;bottom:0;transform:translateX(-50%);height:100vh;height:100dvh;aspect-ratio:16/9;display:block}
+#jogos{position:absolute;inset:0;display:grid;grid-template:repeat(4,1fr)/auto auto;justify-content:space-between;align-items:center;padding:2vh max(2.4vw,env(safe-area-inset-right)) 2vh max(2.4vw,env(safe-area-inset-left));pointer-events:none}
+.ic{pointer-events:auto;background:none;padding:0;width:min(17vh,13vw);display:grid;justify-items:center;gap:.5vh;color:#4a4553;font-size:clamp(11px,2.7vh,20px);line-height:1.05;transition:transform .12s}
+.ic img{width:100%;aspect-ratio:1;border-radius:22%;box-shadow:0 4px 14px rgba(40,25,60,.2);background:#ffd648}.ic span{white-space:nowrap}
+.ic:active,.ic.abrindo{transform:scale(.93)}
+#barra{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:12px;display:flex;gap:8px;align-items:center;color:#8d8d97;font-size:14px;z-index:3}
+#barra button{width:44px;height:44px;border-radius:50%;background:rgba(120,120,135,.10);display:grid;place-items:center;padding:0}
 #barra button.on{background:#7b3fc4;color:#fff}#barra svg{width:22px;height:22px;fill:currentColor}
+/* em pé: jogos em cima, Alice embaixo */
+@media (orientation:portrait){
+  #alice canvas{height:auto;width:min(146vw,96vh)}
+  #jogos{inset:calc(76px + env(safe-area-inset-top)) 0 auto;grid-template:none/repeat(3,1fr);justify-content:stretch;justify-items:center;align-items:start;gap:26px 0;padding:0 4vw}
+  .ic{grid-area:auto!important;width:min(23vw,130px);gap:7px;font-size:clamp(13px,3.5vw,18px)}.ic span{white-space:normal;text-align:center}
+  #barra{top:calc(14px + env(safe-area-inset-top));bottom:auto}
+}
+#tchau{position:fixed;inset:0;background:#fff;color:#4a4553;display:flex;flex-direction:column;gap:18px;align-items:center;justify-content:center;font-size:22px;text-align:center;z-index:12}
 #aviso{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:rgba(35,30,45,.9);color:#fff;border-radius:99px;padding:9px 18px;font-size:15px;max-width:80vw;text-align:center;z-index:9}
 /* antes de jogar */
 #menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:min(12px,2vh);padding:0 20px 4vh;text-align:center}
@@ -32,7 +44,7 @@ button:focus-visible{outline:4px solid #7b3fc4;outline-offset:3px}
 .seg button{background:none;color:#4a2c00;font-size:clamp(13px,3.5vh,18px);padding:9px 18px;border-radius:99px}
 .seg button[aria-pressed=true]{background:#7b3fc4;color:#fff}
 #msg{background:#fffdf3;color:#33250f;padding:8px 18px;border-radius:16px;font-size:clamp(13px,3.4vh,18px);max-width:760px}
-#sair{position:fixed;left:max(12px,env(safe-area-inset-left));top:12px;font-size:clamp(14px,3.8vh,20px);line-height:1;padding:11px 18px;border-radius:99px;background:rgba(255,253,243,.88);color:#4a2c00;box-shadow:0 3px 0 rgba(0,0,0,.25);z-index:5}
+#sair{position:fixed;left:max(12px,env(safe-area-inset-left));top:12px;font-size:clamp(14px,3.8vh,20px);line-height:1;padding:11px 18px;border-radius:99px;background:rgba(255,253,243,.88);color:#4a2c00;box-shadow:0 3px 0 rgba(0,0,0,.25);z-index:11}
 #box{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:12px;width:min(34vw,62vh);border:4px solid #fff;border-radius:18px;overflow:hidden;background:#000;color:#fff;font-size:clamp(12px,3vh,16px);text-align:center}
 #box.mini{width:min(17vw,30vh)}#info{padding:3px 6px}
 video{display:block;width:100%;transform:scaleX(-1)}
@@ -42,17 +54,21 @@ video{display:block;width:100%;transform:scaleX(-1)}
 #natv h2{margin:0 0 8px;font-weight:800;font-size:clamp(20px,6.5vh,34px);line-height:1.1}#natv p{margin:0 0 14px;font-size:clamp(14px,4vh,19px);line-height:1.35}#natv .t{max-width:40vw}
 #tst{opacity:.8;font-size:clamp(12px,3.2vh,15px)!important}
 #vira{position:fixed;inset:0;background:#fff;color:#3b2a5c;display:none;align-items:center;justify-content:center;font-size:28px;font-weight:800;z-index:10}
-@media (orientation:portrait) and (pointer:coarse){#vira{display:flex}}
+@media (orientation:portrait) and (pointer:coarse){.jogo #vira{display:flex}}
 </style>
 </head>
 <body>
 <canvas id="c" width="1920" height="1080"></canvas>
-<div id="mesa"></div>
+<div id="inicio">
+<div id="alice"></div>
+<div id="jogos"></div>
 <div id="barra">
   <span id="bst"></span>
   <button id="bInst" hidden aria-label="Instalar no celular" title="Instalar"><svg viewBox="0 0 24 24"><path d="M11 3h2v9l3.500-3.500 1.400 1.400L12 15.800 6.100 9.900l1.400-1.400L11 12zM5 18h14v2H5z"/></svg></button>
   <button id="bCheia" aria-label="Tela cheia" title="Tela cheia"><svg viewBox="0 0 24 24"><path d="M5 5h5v2H7v3H5zm9 0h5v5h-2V7h-3zM5 14h2v3h3v2H5zm12 0h2v5h-5v-2h3z"/></svg></button>
   <button id="bTV" aria-label="Transmitir para a TV" title="Transmitir para a TV"><svg viewBox="0 0 24 24"><path d="M21 3H3a2 2 0 0 0-2 2v3h2V5h18v14h-7v2h7a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zM1 18v3h3a3 3 0 0 0-3-3zm0-4v2a5 5 0 0 1 5 5h2a7 7 0 0 0-7-7zm0-4v2a9 9 0 0 1 9 9h2A11 11 0 0 0 1 10z"/></svg></button>
+  <button id="bFecha" aria-label="Sair do aplicativo" title="Sair"><svg viewBox="0 0 24 24"><path d="M6.400 5 12 10.600 17.600 5 19 6.400 13.400 12 19 17.600 17.600 19 12 13.400 6.400 19 5 17.600 10.600 12 5 6.400z"/></svg></button>
+</div>
 </div>
 <div id="menu" hidden>
   <div class="row"><button id="bJogar" class="b p">Jogar</button><button id="bDedo" class="b">Testar com o dedo</button></div>
@@ -64,6 +80,7 @@ video{display:block;width:100%;transform:scaleX(-1)}
 <button id="sair" hidden>Sair</button>
 <div id="aviso" hidden role="status"></div>
 <div id="vira">Vire o celular de lado</div>
+<div id="tchau" hidden><div>Até logo!<br>Já pode fechar o aplicativo.</div><button id="bVolta" class="b">Voltar</button></div>
 <script type="importmap">{"imports":{"three":"./lib/three.min.js"}}</script>
 <script src="lib/peerjs.min.js" defer></script>
 <script type="module" src="comum/app.js"></script>
